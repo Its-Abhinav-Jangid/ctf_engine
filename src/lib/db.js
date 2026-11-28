@@ -43,13 +43,13 @@ export function serverRequest(userId, method, path) {
   const table = parts[1];
 
   let data;
-
+  const owner_field = DB?.tables[table]?.rules?.owner_field;
   if (!DB.tables[table]?.data) {
     // If table does not exist return empty array
     return response(404, []);
   }
 
-  if (method == "GET") {
+  if (method === "GET") {
     const id = parts[2];
     const ownership_check = DB.tables[table]?.rules?.ownership_check;
     const allow_view_all_rows = DB.tables[table]?.rules?.allow_view_all_rows;
@@ -58,8 +58,6 @@ export function serverRequest(userId, method, path) {
       return response(200, DB.tables[table].data);
     }
     if (ownership_check) {
-      const owner_field = DB.tables[table].rules.owner_field;
-
       data = DB.tables[table].data.filter((d) => String(d.id) === String(id));
       if (data.length === 0) {
         return response(404, []);
@@ -73,6 +71,25 @@ export function serverRequest(userId, method, path) {
       return response(200, data);
     }
   }
+
+  if (method === "DELETE") {
+    const id = parts[2];
+    const ownership_check = DB.tables[table]?.rules?.ownership_check;
+    const row = DB.tables[table].data.find((d) => String(d.id) === String(id));
+    if (!id) return response(400, []);
+    if (!row) return response(404, []);
+    if (ownership_check) {
+      if (String(row[owner_field]) !== String(userId)) {
+        return response(403, []);
+      }
+    }
+    DB.tables[table].data = DB.tables[table].data.filter(
+      (d) => String(d.id) !== String(id),
+    );
+    return response(200, row);
+  }
+
   return response(405, []);
 }
-console.log(serverRequest(2, "GET", "/tasks/22"));
+console.log(serverRequest(2, "DELETE", "/tasks/21"));
+console.log(DB.tables.tasks);
