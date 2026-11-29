@@ -16,12 +16,12 @@ defineDB({
       rules: {
         ownership_check: true, // optional, default: false
         owner_field: "id", // required if ownership_check: true
+        id_field: "id", // required
+        allowed_to_add_fields: ["name"], // required
         allow_view_all_rows: true, // optional, default: false
         immutable_fields: ["role", "id"], // optional
-        allowed_to_add_fields: ["id", "name"], // required
         fixed_default_fields: { role: "user", plan: "free" }, // optional, fixed fields on object creation
         allow_add_new_rows: true, // if POST is allowed, default: false
-        id_field: "id", // required
         id_generation: "increment", //optional,  "increment"(default) | "uuid",
         allow_add_new_fields: false, // optional, default: false
       },
@@ -32,9 +32,10 @@ defineDB({
         { id: 22, text: "text 2", owner_id: 2 },
       ],
       rules: {
-        ownership_check: true,
-        allow_view_all_rows: true,
-        owner_field: "owner_id",
+        ownership_check: true, // optional, default: false
+        owner_field: "owner_id", // required if ownership_check: true
+        id_field: "id", // required
+        allowed_to_add_fields: ["text"], // required
       },
     },
   },
@@ -98,7 +99,9 @@ export function serverRequest(userId, method, path, body) {
       return response(200, DB.tables[table].data);
     }
     if (ownership_check) {
-      data = DB.tables[table].data.filter((d) => String(d.id) === String(id));
+      data = DB.tables[table].data.filter(
+        (d) => String(d[rules.id_field]) === String(id),
+      );
       if (data.length === 0) {
         return response(404, []);
       }
@@ -107,7 +110,9 @@ export function serverRequest(userId, method, path, body) {
       }
       return response(200, data);
     } else {
-      data = DB.tables[table].data.filter((d) => String(d.id) === String(id));
+      data = DB.tables[table].data.filter(
+        (d) => String(d[rules.id_field]) === String(id),
+      );
       return response(200, data);
     }
   }
@@ -115,7 +120,9 @@ export function serverRequest(userId, method, path, body) {
   if (method === "DELETE") {
     const id = parts[2];
     const ownership_check = DB.tables[table]?.rules?.ownership_check;
-    const row = DB.tables[table].data.find((d) => String(d.id) === String(id));
+    const row = DB.tables[table].data.find(
+      (d) => String(d[rules.id_field]) === String(id),
+    );
     if (!id) return response(400, []);
     if (!row) return response(404, []);
     if (ownership_check) {
@@ -124,7 +131,7 @@ export function serverRequest(userId, method, path, body) {
       }
     }
     DB.tables[table].data = DB.tables[table].data.filter(
-      (d) => String(d.id) !== String(id),
+      (d) => String(d[rules.id_field]) !== String(id),
     );
     return response(200, row);
   }
