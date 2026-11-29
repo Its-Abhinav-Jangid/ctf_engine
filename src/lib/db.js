@@ -8,13 +8,15 @@ defineDB({
   tables: {
     users: {
       data: [
-        { id: 1, name: "test" },
+        { id: 1, name: "test", role: "user" },
         { id: 2, name: "id 2" },
       ],
       rules: {
         ownership_check: true,
         owner_field: "id",
         allow_view_all_rows: true,
+        immutable_fields: ["role", "id"],
+        // allow_add_new_fields: true,
       },
     },
     tasks: {
@@ -38,10 +40,22 @@ function response(status, data) {
   };
 }
 
-export function serverRequest(userId, method, path) {
+function findRows(table, id) {
+  return DB.tables[table].data.filter((d) => String(d.id) === String(id));
+}
+
+function findRowIndex(table, id) {
+  return DB.tables[table].data.findIndex((d) => String(d.id) === String(id));
+}
+
+function getRules(table) {
+  return DB.tables[table].rules;
+}
+
+export function serverRequest(userId, method, path, body) {
   const parts = path.split("/");
   const table = parts[1];
-
+  const id = parts[2];
   let data;
   const owner_field = DB?.tables[table]?.rules?.owner_field;
   if (!DB.tables[table]?.data) {
@@ -50,7 +64,6 @@ export function serverRequest(userId, method, path) {
   }
 
   if (method === "GET") {
-    const id = parts[2];
     const ownership_check = DB.tables[table]?.rules?.ownership_check;
     const allow_view_all_rows = DB.tables[table]?.rules?.allow_view_all_rows;
     if (!id && allow_view_all_rows) {
@@ -89,7 +102,61 @@ export function serverRequest(userId, method, path) {
     return response(200, row);
   }
 
+  if (method === "PUT") {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return response(400, []);
+    }
+    const rows = findRows(table, id);
+    if (rows.length === 0) return response(404, []);
+    let row = rows[0];
+    const rules = getRules(table);
+    if (rules.ownership_check) {
+      if (String(row[rules.owner_field]) !== String(userId))
+        return response(403, []);
+    }
+
+    const rowIndex = findRowIndex(table, id);
+    // if allow new fields in enabled, loop over the body and change the row
+    if (rules.allow_add_new_fields) {
+      for (const key in body) {
+        if (
+          rules.ownership_check &&
+          rules?.owner_field &&
+          String(key) === String(DB.tables[table].rules.owner_field)
+        )
+          continue;
+        if (!rules.immutable_fields) {
+          row[key] = body[key];
+        } else if (!rules.immutable_fields.find((d) => d === key)) {
+          row[key] = body[key];
+        }
+      }
+      DB.tables[table].data[rowIndex] = row;
+      return response(200, row);
+    }
+    // else loop over the row and change the values
+    for (const key in row) {
+      if (
+        rules.ownership_check &&
+        rules?.owner_field &&
+        String(key) === String(DB.tables[table].rules.owner_field)
+      )
+        continue;
+      if (Object.hasOwn(body, key)) {
+        if (!rules.immutable_fields) {
+          row[key] = body[key];
+        } else if (!rules.immutable_fields.find((d) => d === key)) {
+          row[key] = body[key];
+        }
+      }
+    }
+    DB.tables[table].data[rowIndex] = row;
+    return response(200, row);
+  }
+
   return response(405, []);
 }
-console.log(serverRequest(2, "DELETE", "/tasks/21"));
-console.log(DB.tables.tasks);
+console.log(
+  serverRequest(2, "PUT", "/users/2", { id: 7, text: "fsdf", name: "anshu" }),
+);
+console.log(DB.tables.users);
