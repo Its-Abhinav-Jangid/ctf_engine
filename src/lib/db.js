@@ -226,7 +226,5 @@ export function serverRequest(userId, method, path, body) {
 
   return response(405, []);
 }
-console.log(
-  serverRequest(2, "POST", "/users/", { id: 7, text: "fsdf", name: "anshu" }),
-);
+console.log(serverRequest(2, "GET", "/users/2"));
 console.log(DB.tables.users);
