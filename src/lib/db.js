@@ -22,7 +22,8 @@ defineDB({
         fixed_default_fields: { role: "user", plan: "free" }, // optional, fixed fields on object creation
         allow_add_new_rows: true, // if POST is allowed, default: false
         id_field: "id", // required
-        id_generation: "increment", //optional,  "increment"(default) | "uuid"
+        id_generation: "increment", //optional,  "increment"(default) | "uuid",
+        allow_add_new_fields: false, // optional, default: false
       },
     },
     tasks: {
@@ -47,11 +48,17 @@ function response(status, data) {
 }
 
 function findRows(table, id) {
-  return DB.tables[table].data.filter((d) => String(d.id) === String(id));
+  const idField = getRules(table).id_field;
+
+  return DB.tables[table].data.filter((d) => String(d[idField]) === String(id));
 }
 
 function findRowIndex(table, id) {
-  return DB.tables[table].data.findIndex((d) => String(d.id) === String(id));
+  const idField = getRules(table).id_field;
+
+  return DB.tables[table].data.findIndex(
+    (d) => String(d[idField]) === String(id),
+  );
 }
 
 function getRules(table) {
@@ -76,12 +83,12 @@ export function serverRequest(userId, method, path, body) {
   const table = parts[1];
   const id = parts[2];
   let data;
-  const rules = getRules(table);
   const owner_field = DB?.tables[table]?.rules?.owner_field;
   if (!DB.tables[table]?.data) {
     // If table does not exist return empty array
     return response(404, []);
   }
+  const rules = getRules(table);
 
   if (method === "GET") {
     const ownership_check = DB.tables[table]?.rules?.ownership_check;
