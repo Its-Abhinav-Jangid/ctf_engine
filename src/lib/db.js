@@ -220,6 +220,8 @@ export function serverRequest(userId, method, path, body) {
       new_row[id_field] = generateIncrementingId(table);
     }
 
+    new_row[owner_field] = userId;
+
     DB.tables[table].data.push(new_row);
     return response(201, new_row);
   }
