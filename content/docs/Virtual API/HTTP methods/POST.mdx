@@ -1,0 +1,37 @@
+---
+title: POST
+description: This guide explains how to use POST method on the virtual REST api.
+---
+
+<Callout title="Note" type="warning">
+  The POST method is only allowed on top level table name paths like: `/users/`,
+  Paths like: `/users/42` are not allowed
+</Callout>
+
+<Callout title="Note" type="info">
+  POST requests will only work if
+  [allow_add_new_fields](/docs/configuration/database-rules#allow_add_new_fields)
+  is set to true.
+</Callout>
+
+## Adding a new row
+
+The POST method can only be used for adding new rows to a table, the request must contain a valid json body, the success of the request depends entirely on the [rules](/docs/configuration/database-rules) set in database configuration.
+
+```javascript
+import serverRequest from "@/lib/db.js";
+
+serverRequest(2, "POST", "/tasks", { text: "Learn to code for 30 mins daily" });
+// response:
+
+{
+  status: 201
+  data: { text: 'Learn to code for 30 mins daily', id: 23, owner_id: 2 },
+}
+```
+
+<Callout title="Note" type="info">
+  The [id](/docs/configuration/database-rules#id_field) and the
+  [owner_id](/docs/configuration/database-rules#owner_field) fields will be
+  always set automatically.
+</Callout>

@@ -1,0 +1,71 @@
+---
+title: GET
+description: This guide explains how to use GET method on the virtual REST api.
+---
+
+## Fetching a single object
+
+To fetch a single object from the database, use:
+
+```javascript
+import serverRequest from "@/lib/db.js";
+serverRequest(loggedInUserId, "GET", path);
+// for example
+
+serverRequest(56, "GET", "/users/56")
+// output:
+{
+  "status": 200,
+  "data": [
+    {
+      "id": 56,
+      "name": "Sally",
+      "role": "admin"
+    }
+  ]
+}
+```
+
+It returns the status code and the matched rows in the `data` array.
+
+<Callout title="Note" type="info">
+  If the request needs to be unauthenticated, then pass a random string in
+  `loggedInUserId` and make sure
+  [ownership_check](/docs/configuration/database-rules#ownership_check) is set
+  to false.
+</Callout>
+
+## Fetching the whole table
+
+To fetch a whole table from the database, use:
+
+```javascript
+import serverRequest from "@/lib/db.js";
+serverRequest(loggedInUserId, "GET", path);
+// for example
+
+serverRequest(56, "GET", "/users/")
+// output:
+{
+  "status": 200,
+  "data": [
+    {
+      "id": 55,
+      "name": "John",
+      "role": "user"
+    },
+    {
+      "id": 56,
+      "name": "Sally",
+      "role": "admin"
+    }
+  ]
+}
+```
+
+It returns all the rows present in the table, **only if [allow_view_all_rows](/docs/configuration/database-rules#allow_view_all_rows) is set to true.**
+
+<Callout title="Note" type="info">
+  Requesting non-existent data or data which the logged in user shouldn't be
+  able to access, returns 400/404/403 status code with an empty data array
+</Callout>

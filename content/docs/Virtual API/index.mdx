@@ -1,0 +1,20 @@
+---
+title: Virtual REST API
+description: This guide explains how the virtual REST API works.
+---
+
+## Introduction
+
+The virtual REST API works just like a standard REST API but instead of network requests, it uses `serverRequest(loggedInUserId, method, path, body)` function.
+The database is stored in-memory instead of a server, so the responses are instant.
+
+## Parameters explained
+
+`serverRequest(loggedInUserId, method, path, body)`
+
+| Parameters     |                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| loggedInUserId | defines the logged in user. Used to verify ownership, use a random string if unauthenticated.                                                     |
+| method         | The HTTP method you wish to call. Currently, it supports GET, POST, PUT and DELETE methods only, they work just like any other standard REST API. |
+| path           | The api path you wish to request. format: `/table/object`. for example: `/users/2/`                                                               |
+| body           | optional. JSON body used for POST or PUT requests .                                                                                               |
