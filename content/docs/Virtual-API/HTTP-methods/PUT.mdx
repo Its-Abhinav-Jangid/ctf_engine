@@ -1,0 +1,45 @@
+---
+title: PUT
+description: This guide explains how to use PUT method on the virtual REST api.
+---
+
+## Editing a existing row
+
+The PUT method can only be used for editing existent rows in a table, the request must contain a valid json body, the success of the request depends entirely on the [rules](/docs/configuration/database-rules) set in database configuration.
+
+```javascript
+import serverRequest from "@/lib/db.js";
+
+serverRequest(2, "PUT", "/tasks/23", { text: "Learn to code for 60 mins daily" });
+// response:
+
+{
+  status: 200
+  data: { text: 'Learn to code for 60 mins daily', id: 23, owner_id: 2 },
+}
+```
+
+The response contains the status code with the new changed row.
+
+<Callout title="Note" type="info">
+  If a row which is not owned by the user is attemped to be changed,
+  the request will be rejected with a 403 status code if
+[ownership_check](/docs/configuration/database-rules#ownership_check) is
+enabled.
+
+</Callout>
+
+## Setting immutable fields
+
+If you want some fields in the table to be immutable by the user, such as role, subscription_plan, price, etc, use the [immutable_fields](/docs/configuration/database-rules#immutable_fields) array in database rules.
+The fields added in that row cannot be changed through the [REST API](/docs/Virtual-API).
+
+## Adding new fields
+
+If for some reason you want the user to be able to add new fields to the object, set [allow_add_new_fields](/docs/configuration/database-rules#allow_add_new_fields) to true in the database rules.
+This will allow the user to add new fields, other than the existing ones, to the object.
+
+<Callout title="Note" type="info">
+  [Immutable fields](/docs/configuration/database-rules#immutable_fields) always takes higher priority than [allow_add_new_fields](/docs/configuration/database-rules#allow_add_new_fields), if a field is present in immutable_fields, change to it will always be rejected.
+
+</Callout>
