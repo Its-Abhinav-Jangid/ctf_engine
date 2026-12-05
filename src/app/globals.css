@@ -1,10 +1,247 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
+:root {
+  color-scheme: dark;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* CTF Engine palette: keep the source colors here, not in tailwind.config.js. */
+  --ctf-ink: #0B132B;
+  --ctf-panel: #1C2541;
+  --ctf-line: #3A506B;
+  --ctf-teal: #5BC0BE;
+  --ctf-muted: #B7C7D8;
+
+  background: var(--ctf-ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+  margin: 0;
+}
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+  background: var(--ctf-ink);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--ctf-teal) 32%, transparent);
+  color: #fff;
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--ctf-ink);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ctf-line);
+  border: 2px solid var(--ctf-panel);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ctf-teal);
+}
+
+/* Palette-backed utility classes used by the existing components. */
+.bg-ink {
+  background-color: var(--ctf-ink);
+}
+
+.bg-panel {
+  background-color: var(--ctf-panel);
+}
+
+.bg-line {
+  background-color: var(--ctf-line);
+}
+
+.bg-teal {
+  background-color: var(--ctf-teal);
+}
+
+.text-teal {
+  color: var(--ctf-teal);
+}
+
+.text-muted {
+  color: var(--ctf-muted);
+}
+
+.border-ink {
+  border-color: var(--ctf-ink);
+}
+
+.border-panel {
+  border-color: var(--ctf-panel);
+}
+
+.border-line {
+  border-color: var(--ctf-line);
+}
+
+.border-teal {
+  border-color: var(--ctf-teal);
+}
+
+.accent-teal {
+  accent-color: var(--ctf-teal);
+}
+
+/* Alpha variants. Attribute selectors keep these colors defined in this file. */
+[class~="bg-line/25"] {
+  background-color: color-mix(in srgb, var(--ctf-line) 25%, transparent);
+}
+
+[class~="bg-line/15"] {
+  background-color: color-mix(in srgb, var(--ctf-line) 15%, transparent);
+}
+
+[class~="bg-line/90"] {
+  background-color: color-mix(in srgb, var(--ctf-line) 90%, transparent);
+}
+
+[class~="bg-ink/60"] {
+  background-color: color-mix(in srgb, var(--ctf-ink) 60%, transparent);
+}
+
+[class~="bg-ink/30"] {
+  background-color: color-mix(in srgb, var(--ctf-ink) 30%, transparent);
+}
+
+[class~="bg-ink/20"] {
+  background-color: color-mix(in srgb, var(--ctf-ink) 20%, transparent);
+}
+
+[class~="bg-teal/5"] {
+  background-color: color-mix(in srgb, var(--ctf-teal) 5%, transparent);
+}
+
+[class~="border-line/90"] {
+  border-color: color-mix(in srgb, var(--ctf-line) 90%, transparent);
+}
+
+[class~="border-line/80"] {
+  border-color: color-mix(in srgb, var(--ctf-line) 80%, transparent);
+}
+
+[class~="border-line/70"] {
+  border-color: color-mix(in srgb, var(--ctf-line) 70%, transparent);
+}
+
+[class~="border-line/50"] {
+  border-color: color-mix(in srgb, var(--ctf-line) 50%, transparent);
+}
+
+[class~="border-teal/70"] {
+  border-color: color-mix(in srgb, var(--ctf-teal) 70%, transparent);
+}
+
+[class~="border-teal/50"] {
+  border-color: color-mix(in srgb, var(--ctf-teal) 50%, transparent);
+}
+
+/* Interactive color variants used by buttons, inputs and tabs. */
+[class~="hover:bg-line/90"]:hover {
+  background-color: color-mix(in srgb, var(--ctf-line) 90%, transparent);
+}
+
+[class~="hover:border-teal"]:hover {
+  border-color: var(--ctf-teal);
+}
+
+[class~="hover:border-teal/50"]:hover {
+  border-color: color-mix(in srgb, var(--ctf-teal) 50%, transparent);
+}
+
+[class~="hover:text-teal"]:hover {
+  color: var(--ctf-teal);
+}
+
+[class~="focus:border-teal"]:focus {
+  border-color: var(--ctf-teal);
+}
+
+[class~="focus-within:border-teal"]:focus-within {
+  border-color: var(--ctf-teal);
+}
+
+[class~="focus-visible:ring-teal"]:focus-visible {
+  --tw-ring-color: var(--ctf-teal);
+}
+
+.workspace-grid {
+  grid-template-columns: minmax(0, 1.99fr) minmax(390px, 1fr);
+  column-gap: 18px;
+  padding: 36px 11px 22px 18px;
+}
+
+.workspace-left {
+  grid-template-rows: minmax(50px, auto) 226px minmax(0, 1fr);
+  row-gap: 19px;
+}
+
+@media (max-width: 1100px) {
+  .app-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .workspace-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 22px 18px 24px;
+    overflow: visible;
+  }
+
+  .workspace-left {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-height: 0;
+  }
+
+  .workspace-left> :nth-child(2) {
+    height: 226px;
+  }
+
+  .database-panel {
+    min-height: 620px;
+  }
+
+  .workspace-left> :nth-child(3) {
+    min-height: 340px;
+  }
+}
+
+@media (max-width: 600px) {
+  .workspace-grid {
+    padding: 16px 12px 20px;
+  }
+
+  .workspace-left> :nth-child(3) {
+    min-height: 460px;
+  }
 }
