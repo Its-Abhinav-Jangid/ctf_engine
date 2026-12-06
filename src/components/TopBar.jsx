@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useDatabaseStorage } from "@/store/databaseStore";
 
-function Icon(props) {
+export function FlagIcon(props) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -41,65 +41,73 @@ export default function TopBar({
   setUserId,
 }) {
   const users = useDatabaseStorage((s) => s.tables.users?.data ?? []);
-
   const [modalOpen, setModalOpen] = useState(false);
 
   const selectedUser = users.find((user) => user.id === userId);
-
   const columns = Object.keys(users[0] ?? {});
+
+  const titleParts = title.split(" ");
 
   return (
     <>
-      <header className="flex h-16 shrink-0 items-center justify-between border-b border-ink bg-panel px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.025)]">
-        <div className="flex items-center">
-          {showFlag && <Icon className="mr-3 h-[29px] w-[29px]" />}
-          {title && title.split(" ").length > 1 ? (
-            <h1 className="font-mono text-[25px] font-semibold tracking-[0.02em] text-slate-100">
-              {title.split(" ")[0]}{" "}
-              <span className="text-teal">{title.split(" ")[1]}</span>
+      <header className="flex h-16 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-ink bg-panel px-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.025)] sm:px-4">
+        {/* Logo and title */}
+        <div className="flex min-w-0 items-center">
+          {showFlag && (
+            <FlagIcon className="mr-2 h-6 w-6 shrink-0 sm:mr-3 sm:h-[29px] sm:w-[29px]" />
+          )}
+
+          {titleParts.length > 1 ? (
+            <h1 className="truncate font-mono text-lg font-semibold tracking-[0.02em] text-slate-100 sm:text-[25px]">
+              {titleParts[0]}{" "}
+              <span className="text-teal">{titleParts.slice(1).join(" ")}</span>
             </h1>
           ) : (
-            <h1 className="font-mono text-[25px] font-semibold tracking-[0.02em] text-slate-100">
-              <span className="text-teal">{title}</span>
+            <h1 className="truncate font-mono text-lg font-semibold tracking-[0.02em] text-teal sm:text-[25px]">
+              {title}
             </h1>
           )}
         </div>
+
+        {/* User selector */}
         {setUserId && (
           <button
             onClick={() => setModalOpen(true)}
-            className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 transition hover:bg-white/[0.07]"
+            className="flex shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-2 transition hover:bg-white/[0.07] sm:gap-3 sm:px-3"
           >
-            <div className="text-right">
-              <p className="text-[10px] uppercase tracking-wider text-slate-500">
+            <div className="min-w-0 text-right">
+              <p className="hidden text-[10px] uppercase tracking-wider text-slate-500 sm:block">
                 Logged in as
               </p>
-              <span className="text-sm font-medium text-slate-200">
-                {selectedUser?.id || "Unknown"}
+              <span className="block max-w-[72px] truncate text-xs font-medium text-slate-200 sm:max-w-none sm:text-sm">
+                {selectedUser?.id ?? "Unknown"}
               </span>
             </div>
 
-            <span className="text-slate-400">⌄</span>
+            <span className="shrink-0 text-slate-400">⌄</span>
           </button>
         )}
       </header>
 
+      {/* User selection modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
           onClick={() => setModalOpen(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="user-modal-title"
-            className="w-full max-w-2xl overflow-hidden rounded-xl border border-white/10 bg-panel shadow-2xl"
+            className="flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-white/10 bg-panel shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-              <div>
+            {/* Modal header */}
+            <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5 sm:py-4">
+              <div className="min-w-0">
                 <h2
                   id="user-modal-title"
-                  className="text-lg font-semibold text-slate-100"
+                  className="text-base font-semibold text-slate-100 sm:text-lg"
                 >
                   Select User
                 </h2>
@@ -110,69 +118,79 @@ export default function TopBar({
 
               <button
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg px-3 py-1 text-xl text-slate-400 hover:bg-white/10 hover:text-white"
+                className="ml-3 shrink-0 rounded-lg px-3 py-1 text-xl text-slate-400 hover:bg-white/10 hover:text-white"
                 aria-label="Close modal"
               >
                 ×
               </button>
             </div>
 
-            <div className="max-h-[60vh] overflow-auto p-5">
+            {/* Table */}
+            <div className="min-h-0 overflow-auto p-3 sm:p-5">
               {users.length === 0 ? (
                 <p className="py-8 text-center text-sm text-slate-500">
                   No users found in the database.
                 </p>
               ) : (
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-slate-500">
-                      {columns.map((column) => (
-                        <th key={column} className="px-4 py-3 font-medium">
-                          {column}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {users.map((user) => (
-                      <tr
-                        key={user.id}
-                        onClick={() => {
-                          setUserId(user.id);
-                          setModalOpen(false);
-                        }}
-                        tabIndex={0}
-                        role="button"
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setUserId(user.id);
-                            setModalOpen(false);
-                          }
-                        }}
-                        className={`cursor-pointer border-b border-white/5 transition hover:bg-white/[0.06] ${
-                          userId === user.id
-                            ? "bg-teal/10 text-teal"
-                            : "text-slate-300"
-                        }`}
-                      >
+                <div className="w-full overflow-x-auto">
+                  <table className="w-full min-w-max text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-slate-500">
                         {columns.map((column) => (
-                          <td key={column} className="px-4 py-3">
-                            {typeof user[column] === "object" &&
-                            user[column] !== null
-                              ? JSON.stringify(user[column])
-                              : String(user[column] ?? "null")}
-                          </td>
+                          <th
+                            key={column}
+                            className="whitespace-nowrap px-3 py-3 font-medium sm:px-4"
+                          >
+                            {column}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+
+                    <tbody>
+                      {users.map((user) => (
+                        <tr
+                          key={user.id}
+                          onClick={() => {
+                            setUserId(user.id);
+                            setModalOpen(false);
+                          }}
+                          tabIndex={0}
+                          role="button"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setUserId(user.id);
+                              setModalOpen(false);
+                            }
+                          }}
+                          className={`cursor-pointer border-b border-white/5 transition hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-1 focus-visible:outline-teal ${
+                            userId === user.id
+                              ? "bg-teal/10 text-teal"
+                              : "text-slate-300"
+                          }`}
+                        >
+                          {columns.map((column) => (
+                            <td
+                              key={column}
+                              className="max-w-[240px] truncate px-3 py-3 sm:px-4"
+                            >
+                              {typeof user[column] === "object" &&
+                              user[column] !== null
+                                ? JSON.stringify(user[column])
+                                : String(user[column] ?? "null")}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
 
-            <div className="border-t border-white/10 px-5 py-3 text-xs text-slate-500">
+            {/* Footer */}
+            <div className="shrink-0 border-t border-white/10 px-4 py-3 text-xs text-slate-500 sm:px-5">
               {users.length} users available
             </div>
           </div>
