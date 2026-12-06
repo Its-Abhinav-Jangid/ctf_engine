@@ -19,9 +19,10 @@ description: This guide explains how to use POST method on the virtual REST api.
 The POST method can only be used for adding new rows to a table, the request must contain a valid json body, the success of the request depends entirely on the [rules](/docs/configuration/database-rules) set in database configuration.
 
 ```javascript
-import serverRequest from "@/lib/db.js";
+import {client} from "@/lib/db.js";
+const databaseClient = client();
 
-serverRequest(2, "POST", "/tasks", { text: "Learn to code for 30 mins daily" });
+databaseClient.serverRequest(2, "POST", "/tasks", { text: "Learn to code for 30 mins daily" });
 // response:
 
 {

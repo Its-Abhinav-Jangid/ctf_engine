@@ -13,9 +13,9 @@ description: This guide explains how to use DELETE method on the virtual REST ap
 The DELETE method can only be used for deleting existing rows in a table, the success of the request depends entirely on the [rules](/docs/configuration/database-rules) set in database configuration.
 
 ```javascript
-import serverRequest from "@/lib/db.js";
-
-serverRequest(2, "DELETE", "/tasks/23");
+import {client} from "@/lib/db.js";
+const databaseClient = client();
+databaseClient.serverRequest(2, "DELETE", "/tasks/23");
 // response:
 
 {

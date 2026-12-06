@@ -8,9 +8,10 @@ description: This guide explains how to use PUT method on the virtual REST api.
 The PUT method can only be used for editing existent rows in a table, the request must contain a valid json body, the success of the request depends entirely on the [rules](/docs/configuration/database-rules) set in database configuration.
 
 ```javascript
-import serverRequest from "@/lib/db.js";
+import {client} from "@/lib/db.js";
+const databaseClient = client();
 
-serverRequest(2, "PUT", "/tasks/23", { text: "Learn to code for 60 mins daily" });
+databaseClient.serverRequest(2, "PUT", "/tasks/23", { text: "Learn to code for 60 mins daily" });
 // response:
 
 {

@@ -8,11 +8,12 @@ description: This guide explains how to use GET method on the virtual REST api.
 To fetch a single object from the database, use:
 
 ```javascript
-import serverRequest from "@/lib/db.js";
-serverRequest(loggedInUserId, "GET", path);
+import {client} from "@/lib/db.js";
+const databaseClient = client();
+databaseClient.serverRequest(loggedInUserId, "GET", path);
 // for example
 
-serverRequest(56, "GET", "/users/56")
+databaseClient.serverRequest(56, "GET", "/users/56")
 // output:
 {
   "status": 200,
@@ -40,11 +41,12 @@ It returns the status code and the matched rows in the `data` array.
 To fetch a whole table from the database, use:
 
 ```javascript
-import serverRequest from "@/lib/db.js";
-serverRequest(loggedInUserId, "GET", path);
+import {client} from "@/lib/db.js";
+const databaseClient = client();
+databaseClient.serverRequest(loggedInUserId, "GET", path);
 // for example
 
-serverRequest(56, "GET", "/users/")
+databaseClient.serverRequest(56, "GET", "/users/")
 // output:
 {
   "status": 200,

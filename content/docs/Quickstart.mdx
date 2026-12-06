@@ -61,7 +61,9 @@ The `path` works mostly like standard REST APIs.
 To get Sally's user record, we'll use such request:
 
 ```javascript
-serverRequest(2, "GET", "/users/2");
+import {client} from @/lib/db.js
+const databaseClient = client()
+databaseClient.serverRequest(2, "GET", "/users/2");
 ```
 
 Output:
