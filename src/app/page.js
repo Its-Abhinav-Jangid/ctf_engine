@@ -1,13 +1,7 @@
 import Link from "next/link";
-import { Inter } from "next/font/google";
 import { ArrowUpRight } from "lucide-react";
 import { FlagIcon } from "@/components/TopBar";
 import DotGrid from "@/components/DotGrid";
-
-const inter = Inter({
-  subsets: ["latin"],
-  display: "swap",
-});
 
 const GITHUB_URL = "https://github.com/Its-Abhinav-Jangid/ctf_engine";
 
@@ -67,7 +61,7 @@ export default function Home() {
         />
       </div>
       <main
-        className={`${inter.className} min-h-screen bg-[var(--ctf-ink)] text-white`}
+        className="min-h-screen bg-[var(--ctf-ink)] text-white"
       >
         <div className="relative z-10">
           {/* Header */}
