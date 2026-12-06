@@ -37,6 +37,10 @@ body {
 
 body {
   min-height: 100vh;
+
+}
+
+.app-shell {
   background: var(--ctf-ink);
 }
 
