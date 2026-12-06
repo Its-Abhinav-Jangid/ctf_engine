@@ -2,6 +2,9 @@
 
 import { useDatabaseStorage } from "@/store/databaseStore";
 import { useState } from "react";
+import CodeMirror from "@uiw/react-codemirror";
+import { json } from "@codemirror/lang-json";
+import { oneDark } from "@codemirror/theme-one-dark";
 
 const tabs = ["Raw", "Tables", "Rules"];
 
@@ -95,13 +98,23 @@ function TabButton({ label, active, onClick }) {
 function RawEditor({ value, onChange, onBlur }) {
   return (
     <div className="relative flex min-h-0 flex-1 overflow-hidden bg-panel">
-      <textarea
-        aria-label="Raw database configuration"
-        spellCheck="false"
+      <CodeMirror
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={onChange}
         onBlur={onBlur}
-        className="min-h-0 min-w-0 flex-1 resize-none overflow-auto bg-transparent px-[8px] py-[3px] font-mono text-[13px] leading-[1.55] text-slate-100 outline-none selection:bg-teal/30"
+        extensions={[json()]}
+        theme={oneDark}
+        height="100%"
+        basicSetup={{
+          lineNumbers: true,
+          foldGutter: true,
+          highlightActiveLine: true,
+          bracketMatching: true,
+          autoCloseBrackets: true,
+          indentOnInput: true,
+          tabSize: 2,
+        }}
+        className="h-full w-full overflow-auto text-[13px]"
       />
     </div>
   );
