@@ -1,0 +1,83 @@
+---
+title: Method Specific Rules
+description: Override database rules for individual HTTP methods.
+---
+
+Method-specific rules allow you to override general database rules for a particular HTTP method without changing the default configuration.
+
+## Configuration
+
+Method-specific rules are defined inside the `method_rules` object within a table's `rules` configuration.
+
+Before defining method-specific rules, you must configure the general rules. These act as the default values whenever a method does not have an explicit override.
+
+For example:
+
+```javascript
+import { defineDB } from "@/lib/db.js";
+
+defineDB({
+  tables: {
+    users: {
+      data: [
+        { id: 1, name: "John Doe", role: "user" },
+        { id: 2, name: "Sally", role: "admin" },
+      ],
+      rules: {
+        ownership_check: true,
+        owner_field: "id",
+        id_field: "id",
+        allowed_to_add_fields: ["name"],
+      },
+    },
+  },
+});
+```
+
+With this configuration, ownership checks are enabled for all HTTP methods. A user can only access rows they own.
+
+## Overriding a Rule
+
+To override a rule for a specific HTTP method, define it inside `method_rules`.
+
+For example, to disable ownership checks for `GET` requests:
+
+```javascript
+rules: {
+  ownership_check: true,
+  owner_field: "id",
+  id_field: "id",
+  allowed_to_add_fields: ["name"],
+
+  method_rules: {
+    GET: {
+      ownership_check: false,
+    },
+  },
+}
+```
+
+With this configuration:
+
+- **GET:** Ownership checks are disabled. Users can view other users' records.
+- **POST:** Ownership checks remain enabled.
+- **PUT:** Ownership checks remain enabled.
+- **DELETE:** Ownership checks remain enabled.
+
+## Rule Resolution
+
+Method-specific rules take precedence over general rules.
+
+If a rule is not explicitly defined for a method, its general configuration is used instead.
+
+For example:
+
+```javascript
+method_rules: {
+  GET: {
+    ownership_check: false,
+  },
+}
+```
+
+Only `GET` requests override the general `ownership_check` setting. All other methods inherit its value.

@@ -10,6 +10,76 @@ const inputClass =
 const labelClass =
   "mb-1.5 block font-mono text-xs font-semibold uppercase tracking-wide text-muted";
 
+// Keep this registry in sync with the rules supported by the engine.
+// The method editor uses it to render the correct input for every rule type.
+const RULE_DEFINITIONS = {
+  id_field: {
+    label: "id_field · string",
+    description: "Primary key used to target rows during CRUD operations.",
+    type: "string",
+    defaultValue: "",
+  },
+  allowed_to_add_fields: {
+    label: "allowed_to_add_fields · string[]",
+    description: "Fields users can create when adding or editing a row.",
+    type: "string[]",
+    defaultValue: [],
+  },
+  ownership_check: {
+    label: "ownership_check",
+    description: "Check ownership of the object during CRUD operations.",
+    type: "boolean",
+    defaultValue: false,
+  },
+  owner_field: {
+    label: "owner_field · string",
+    description:
+      "Field matched against loggedInUserId when checking ownership.",
+    type: "string",
+    defaultValue: "",
+  },
+  allow_view_all_rows: {
+    label: "allow_view_all_rows",
+    description: "Allow a full table GET request to return all rows.",
+    type: "boolean",
+    defaultValue: false,
+  },
+  allow_add_new_rows: {
+    label: "allow_add_new_rows",
+    description: "Allow new rows to be created through POST requests.",
+    type: "boolean",
+    defaultValue: false,
+  },
+  allow_add_new_fields: {
+    label: "allow_add_new_fields",
+    description:
+      "Allow fields that do not already exist. This affects PUT requests only.",
+    type: "boolean",
+    defaultValue: false,
+  },
+  fixed_default_fields: {
+    label: "fixed_default_fields · object",
+    description: "Fields forced onto new objects during POST requests.",
+    type: "object",
+    defaultValue: {},
+  },
+  immutable_fields: {
+    label: "immutable_fields · string[]",
+    description: "Fields users cannot change, such as id or role.",
+    type: "string[]",
+    defaultValue: [],
+  },
+  id_generation: {
+    label: "id_generation",
+    description: "How the id_field is generated for new rows.",
+    type: "enum",
+    options: ["increment", "uuid"],
+    defaultValue: "increment",
+  },
+};
+
+const HTTP_METHODS = ["GET", "POST", "PUT", "DELETE"];
+
 function TabButton({ label, active, onClick }) {
   return (
     <button
@@ -294,6 +364,272 @@ function FixedDefaultsEditor({ value = {}, onChange }) {
   );
 }
 
+function RuleOverrideEditor({
+  ruleKey,
+  definition,
+  globalValue,
+  hasOverride,
+  overrideValue,
+  onChange,
+}) {
+  const mode = hasOverride ? "override" : "inherit";
+  const value = hasOverride
+    ? overrideValue
+    : (globalValue ?? definition.defaultValue);
+
+  function changeMode(nextMode) {
+    if (nextMode === "inherit") {
+      onChange({ mode: "inherit" });
+    } else {
+      onChange({
+        mode: "override",
+        value: globalValue ?? definition.defaultValue,
+      });
+    }
+  }
+
+  function changeValue(nextValue) {
+    onChange({ mode: "override", value: nextValue });
+  }
+
+  return (
+    <div className="border border-line bg-panel p-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-xs font-semibold text-slate-100">
+          {definition.label}
+        </span>
+        <select
+          aria-label={`${ruleKey} override mode`}
+          value={mode}
+          onChange={(event) => changeMode(event.target.value)}
+          className="border border-line bg-ink px-2 py-1.5 font-mono text-[11px] text-slate-100 outline-none focus:border-teal"
+        >
+          <option value="inherit">Inherit global</option>
+          <option value="override">Override</option>
+        </select>
+      </div>
+
+      {definition.description && (
+        <p className="mb-2 text-[11px] leading-4 text-muted">
+          {definition.description}
+        </p>
+      )}
+
+      {mode === "inherit" ? (
+        <p className="font-mono text-[11px] text-slate-500">
+          Using global value:{" "}
+          <span className="text-slate-300">
+            {JSON.stringify(globalValue ?? definition.defaultValue)}
+          </span>
+        </p>
+      ) : (
+        <>
+          {definition.type === "boolean" && (
+            <ToggleRule
+              label="Override value"
+              checked={Boolean(value)}
+              onChange={changeValue}
+            />
+          )}
+
+          {definition.type === "string" && (
+            <input
+              value={value ?? ""}
+              onChange={(event) => changeValue(event.target.value)}
+              className={inputClass}
+              placeholder="Enter value"
+            />
+          )}
+
+          {definition.type === "string[]" && (
+            <StringArrayEditor
+              key={`${ruleKey}-method-override`}
+              label="Override values"
+              values={Array.isArray(value) ? value : []}
+              onChange={changeValue}
+            />
+          )}
+
+          {definition.type === "object" && (
+            <FixedDefaultsEditor
+              key={`${ruleKey}-method-override-${JSON.stringify(value)}`}
+              value={value && typeof value === "object" ? value : {}}
+              onChange={changeValue}
+            />
+          )}
+
+          {definition.type === "enum" && (
+            <select
+              value={value ?? definition.defaultValue}
+              onChange={(event) => changeValue(event.target.value)}
+              className={inputClass}
+            >
+              {definition.options.map((option) => (
+                <option key={option} value={option} className="bg-panel">
+                  {option}
+                </option>
+              ))}
+            </select>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function MethodRulesModal({
+  method,
+  globalRules,
+  methodRules,
+  onChange,
+  onClose,
+}) {
+  function updateRule(ruleKey, result) {
+    const next = { ...methodRules };
+
+    if (result.mode === "inherit") {
+      delete next[ruleKey];
+    } else {
+      next[ruleKey] = result.value;
+    }
+
+    onChange(next);
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-6"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="method-rules-title"
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col border border-line bg-panel shadow-2xl"
+      >
+        <header className="flex shrink-0 items-center justify-between border-b border-line px-4 py-3">
+          <div>
+            <h3
+              id="method-rules-title"
+              className="font-mono text-sm font-semibold text-teal"
+            >
+              {method} method overrides
+            </h3>
+            <p className="mt-1 text-[11px] text-muted">
+              Override any table rule for this method. Unchanged rules inherit
+              their global values.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close method rules"
+            className="border border-line px-2 py-1 font-mono text-lg leading-none text-muted hover:border-teal hover:text-white"
+          >
+            ×
+          </button>
+        </header>
+
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 sm:p-4">
+          {Object.entries(RULE_DEFINITIONS).map(([ruleKey, definition]) => (
+            <RuleOverrideEditor
+              key={ruleKey}
+              ruleKey={ruleKey}
+              definition={definition}
+              globalValue={globalRules[ruleKey]}
+              hasOverride={Object.hasOwn(methodRules, ruleKey)}
+              overrideValue={methodRules[ruleKey]}
+              onChange={(result) => updateRule(ruleKey, result)}
+            />
+          ))}
+        </div>
+
+        <footer className="flex shrink-0 items-center justify-between border-t border-line px-4 py-3">
+          <span className="font-mono text-[11px] text-muted">
+            {Object.keys(methodRules).length} active overrides
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="border border-teal bg-teal/10 px-4 py-2 font-mono text-xs font-semibold text-teal transition hover:bg-teal/20"
+          >
+            DONE
+          </button>
+        </footer>
+      </section>
+    </div>
+  );
+}
+
+function MethodRulesManager({ globalRules, value = {}, onChange }) {
+  const [activeMethod, setActiveMethod] = useState("");
+
+  return (
+    <>
+      <div>
+        <div className="mb-2">
+          <span className={labelClass}>Method-specific overrides</span>
+          <p className="text-[11px] leading-4 text-muted">
+            Configure rule overrides independently for each HTTP method.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {HTTP_METHODS.map((method) => {
+            const count = Object.keys(value[method] || {}).length;
+
+            return (
+              <div
+                key={method}
+                className="flex items-center justify-between gap-3 border border-line bg-panel px-3 py-2"
+              >
+                <div>
+                  <span className="font-mono text-xs font-semibold text-slate-100">
+                    {method}
+                  </span>
+                  <p className="mt-0.5 font-mono text-[10px] text-muted">
+                    {count
+                      ? `${count} override${count === 1 ? "" : "s"}`
+                      : "Using global rules"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveMethod(method)}
+                  className="border border-line px-3 py-1.5 font-mono text-[10px] font-semibold text-slate-200 transition hover:border-teal hover:text-teal"
+                >
+                  CONFIGURE
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {activeMethod && (
+        <MethodRulesModal
+          method={activeMethod}
+          globalRules={globalRules}
+          methodRules={value[activeMethod] || {}}
+          onChange={(nextMethodRules) => {
+            const next = { ...value };
+
+            if (Object.keys(nextMethodRules).length) {
+              next[activeMethod] = nextMethodRules;
+            } else {
+              delete next[activeMethod];
+            }
+
+            onChange(next);
+          }}
+          onClose={() => setActiveMethod("")}
+        />
+      )}
+    </>
+  );
+}
+
 function RulesView({ config, onTableRulesChange }) {
   const tableNames = Object.keys(config?.tables || {});
   const [activeTable, setActiveTable] = useState(tableNames[0] || "");
@@ -313,8 +649,16 @@ function RulesView({ config, onTableRulesChange }) {
   const rules = table.rules || {};
   const patchRules = (patch) =>
     onTableRulesChange(selectedTable, { ...rules, ...patch });
-  const ownerFieldMissing =
-    Boolean(rules.ownership_check) && !String(rules.owner_field || "").trim();
+  const ownerFieldMissing = HTTP_METHODS.some((method) => {
+    const effectiveRules = {
+      ...rules,
+      ...(rules.method_rules?.[method] || {}),
+    };
+    return (
+      Boolean(effectiveRules.ownership_check) &&
+      !String(effectiveRules.owner_field || "").trim()
+    );
+  });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -400,9 +744,15 @@ function RulesView({ config, onTableRulesChange }) {
             />
             {ownerFieldMissing && (
               <p className="mt-1 text-[11px] text-amber-300">
-                Required while ownership_check is enabled.
+                Required when ownership_check is enabled globally or for a
+                method.
               </p>
             )}
+            <MethodRulesManager
+              globalRules={rules}
+              value={rules.method_rules || {}}
+              onChange={(method_rules) => patchRules({ method_rules })}
+            />
           </div>
           <ToggleRule
             label="allow_view_all_rows"

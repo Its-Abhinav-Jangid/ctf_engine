@@ -29,8 +29,18 @@ export function client() {
     );
   }
 
-  function getRules(table) {
-    return DB.tables[table].rules;
+  function getRules(table, method) {
+    let rules = DB.tables[table].rules;
+
+    if (
+      method &&
+      rules?.method_rules &&
+      Object.hasOwn(rules?.method_rules, method)
+    ) {
+      rules = { ...rules, ...rules.method_rules[method] }; // override general rules if method specific rules are present
+    }
+
+    return rules;
   }
 
   function generateIncrementingId(table) {
@@ -52,16 +62,17 @@ export function client() {
     const table = parts[1];
     const id = parts[2];
     let data;
-    const owner_field = DB?.tables[table]?.rules?.owner_field;
     if (!DB.tables[table]?.data) {
       // If table does not exist return empty array
       return response(404, []);
     }
-    const rules = getRules(table);
+    const rules = getRules(table, method);
+    const owner_field = rules.owner_field;
 
     if (method === "GET") {
-      const ownership_check = DB.tables[table]?.rules?.ownership_check;
-      const allow_view_all_rows = DB.tables[table]?.rules?.allow_view_all_rows;
+      const ownership_check = rules.ownership_check;
+      console.log(ownership_check);
+      const allow_view_all_rows = rules.allow_view_all_rows;
       if (!id && allow_view_all_rows) {
         // if its requesting the whole table and allow_view_all_rows is enabled
         return response(200, DB.tables[table].data);
@@ -90,7 +101,7 @@ export function client() {
 
     if (method === "DELETE") {
       const id = parts[2];
-      const ownership_check = DB.tables[table]?.rules?.ownership_check;
+      const ownership_check = rules.ownership_check;
       const row = DB.tables[table].data.find(
         (d) => String(d[rules.id_field]) === String(id),
       );
@@ -127,7 +138,7 @@ export function client() {
           if (
             rules.ownership_check &&
             rules?.owner_field &&
-            String(key) === String(DB.tables[table].rules.owner_field)
+            String(key) === String(rules.owner_field)
           )
             continue;
           if (!rules.immutable_fields) {
@@ -144,7 +155,7 @@ export function client() {
         if (
           rules.ownership_check &&
           rules?.owner_field &&
-          String(key) === String(DB.tables[table].rules.owner_field)
+          String(key) === String(rules.owner_field)
         )
           continue;
         if (Object.hasOwn(body, key)) {
