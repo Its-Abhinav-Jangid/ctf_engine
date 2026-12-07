@@ -12,8 +12,8 @@ import {
   databaseConfig,
   initialRequests,
 } from "@/data/getData.js";
-import { defineDB } from "@/lib/db";
 import { useDatabaseStorage } from "@/store/databaseStore";
+import PlaygroundSkeleton from "@/components/PlaygroundSkeleton";
 
 export default function App() {
   const database = useDatabaseStorage((state) => state.tables);
@@ -26,10 +26,8 @@ export default function App() {
   const [config, setConfig] = useState(databaseConfig);
   const [rawConfig, setRawConfig] = useState(buildRawConfig(databaseConfig));
   const [userId, setUserId] = useState(1);
+  const initialized = useDatabaseStorage((s) => s.initialized);
 
-  useEffect(() => {
-    defineDB({ tables: database });
-  }, [database]);
   function sendRequest() {
     const result = createResponse(method, url.trim(), body, userId);
     setRequests((current) => [result, ...current]);
@@ -47,7 +45,9 @@ export default function App() {
     setConfig(nextConfig);
     setRawConfig(buildRawConfig(nextConfig));
   }
-
+  if (!initialized) {
+    return <PlaygroundSkeleton />;
+  }
   return (
     <div className="app-shell flex h-screen min-h-[680px] flex-col overflow-hidden bg-ink text-slate-100">
       <TopBar
