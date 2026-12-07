@@ -1,0 +1,1149 @@
+---
+title: Installation
+description: This guide will help you setup ctf engine.
+---
+
+# Installation
+
+## For new project
+
+For new project, use this pre-configured template: [Github](https://github.com/Its-Abhinav-Jangid/ctf_engine_template/)
+
+1. Clone the repo:
+
+```bash
+git clone https://github.com/Its-Abhinav-Jangid/ctf_engine_template.git
+```
+
+2. Install dependencies
+
+```bash
+cd ctf_engine_template
+npm install
+```
+
+3. Start server
+
+```bash
+npm run dev
+```
+
+## In existing project
+
+### Install dependencies:
+
+```bash
+npm install crypto lucide-react tw-animate-css zustand
+```
+
+### Configure paths
+
+In `tsconfig.json` this if not already
+
+```json
+{
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  }
+}
+```
+
+## Copy files to `src/`
+
+You can **either paste files from this zip to `src/` folder or copy code from below manually.**
+
+[Download zip(recommended)](https://codeload.github.com/Its-Abhinav-Jangid/ctf_engine/zip/refs/heads/src_folder)
+
+## Manual Installation
+
+### Add files
+
+Inside the `src/` folder add these folders and files
+
+1. `src/lib/db.js`
+
+```javascript
+import { useDatabaseStorage } from "@/store/databaseStore";
+
+export function defineDB(db) {
+  useDatabaseStorage.getState().setAllObject(db);
+}
+export function client() {
+  let DB = useDatabaseStorage.getState();
+
+  function response(status, data) {
+    return {
+      data,
+      status,
+    };
+  }
+
+  function findRows(table, id) {
+    const idField = getRules(table).id_field;
+
+    return DB.tables[table].data.filter(
+      (d) => String(d[idField]) === String(id),
+    );
+  }
+
+  function findRowIndex(table, id) {
+    const idField = getRules(table).id_field;
+
+    return DB.tables[table].data.findIndex(
+      (d) => String(d[idField]) === String(id),
+    );
+  }
+
+  function getRules(table, method) {
+    let rules = DB.tables[table].rules;
+
+    if (
+      method &&
+      rules?.method_rules &&
+      Object.hasOwn(rules?.method_rules, method)
+    ) {
+      rules = { ...rules, ...rules.method_rules[method] }; // override general rules if method specific rules are present
+    }
+
+    return rules;
+  }
+
+  function generateIncrementingId(table) {
+    const idField = getRules(table).id_field || "id";
+
+    const rows = DB.tables[table].data;
+
+    const maxId = rows.reduce((max, row) => {
+      const id = Number(row[idField]);
+      return Number.isSafeInteger(id) ? Math.max(max, id) : max;
+    }, 0);
+
+    return maxId + 1;
+  }
+
+  function serverRequest(userId, method, path, body) {
+    DB = useDatabaseStorage.getState();
+    const parts = path.split("/");
+    const table = parts[1];
+    const id = parts[2];
+    let data;
+    if (!DB.tables[table]?.data) {
+      // If table does not exist return empty array
+      return response(404, []);
+    }
+    const rules = getRules(table, method);
+    const owner_field = rules.owner_field;
+
+    if (method === "GET") {
+      const ownership_check = rules.ownership_check;
+      console.log(ownership_check);
+      const allow_view_all_rows = rules.allow_view_all_rows;
+      if (!id && allow_view_all_rows) {
+        // if its requesting the whole table and allow_view_all_rows is enabled
+        return response(200, DB.tables[table].data);
+      }
+      if (ownership_check) {
+        data = DB.tables[table].data.filter(
+          (d) => String(d[rules.id_field]) === String(id),
+        );
+        if (data.length === 0) {
+          return response(404, []);
+        }
+        if (
+          data.length > 0 &&
+          String(data[0][owner_field]) !== String(userId)
+        ) {
+          return response(403, []);
+        }
+        return response(200, data);
+      } else {
+        data = DB.tables[table].data.filter(
+          (d) => String(d[rules.id_field]) === String(id),
+        );
+        return response(200, data);
+      }
+    }
+
+    if (method === "DELETE") {
+      const id = parts[2];
+      const ownership_check = rules.ownership_check;
+      const row = DB.tables[table].data.find(
+        (d) => String(d[rules.id_field]) === String(id),
+      );
+      if (!id) return response(400, []);
+      if (!row) return response(404, []);
+      if (ownership_check) {
+        if (String(row[owner_field]) !== String(userId)) {
+          return response(403, []);
+        }
+      }
+      DB.tables[table].data = DB.tables[table].data.filter(
+        (d) => String(d[rules.id_field]) !== String(id),
+      );
+      return response(200, row);
+    }
+
+    if (method === "PUT") {
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return response(400, []);
+      }
+      const rows = findRows(table, id);
+      if (rows.length === 0) return response(404, []);
+      let row = rows[0];
+
+      if (rules.ownership_check) {
+        if (String(row[rules.owner_field]) !== String(userId))
+          return response(403, []);
+      }
+
+      const rowIndex = findRowIndex(table, id);
+      // if allow new fields in enabled, loop over the body and change the row
+      if (rules.allow_add_new_fields) {
+        for (const key in body) {
+          if (
+            rules.ownership_check &&
+            rules?.owner_field &&
+            String(key) === String(rules.owner_field)
+          )
+            continue;
+          if (!rules.immutable_fields) {
+            row[key] = body[key];
+          } else if (!rules.immutable_fields.find((d) => d === key)) {
+            row[key] = body[key];
+          }
+        }
+        DB.tables[table].data[rowIndex] = row;
+        return response(200, row);
+      }
+      // else loop over the row and change the values
+      for (const key in row) {
+        if (
+          rules.ownership_check &&
+          rules?.owner_field &&
+          String(key) === String(rules.owner_field)
+        )
+          continue;
+        if (Object.hasOwn(body, key)) {
+          if (!rules.immutable_fields) {
+            row[key] = body[key];
+          } else if (!rules.immutable_fields.find((d) => d === key)) {
+            row[key] = body[key];
+          }
+        }
+      }
+      DB.tables[table].data[rowIndex] = row;
+      return response(200, row);
+    }
+
+    if (method === "POST") {
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return response(400, []);
+      }
+      if (!rules.allow_add_new_rows) return response(403, []);
+      if (id) return response(403, []); // Cannot create nested objects
+      let new_row = {};
+      let id_field = "id";
+      console.log(new_row);
+
+      for (const field in body) {
+        if (!rules.allowed_to_add_fields.includes(field)) {
+          return response(400, {
+            error: `Field "${field}" is not allowed`,
+          });
+        }
+        new_row[field] = body[field];
+      }
+
+      if (rules.fixed_default_fields) {
+        new_row = { ...new_row, ...rules.fixed_default_fields };
+      }
+
+      if (rules.id_field) {
+        id_field = rules.id_field;
+      }
+      if (rules.id_generation === "uuid") {
+        new_row[id_field] = crypto.randomUUID();
+      } else {
+        new_row[id_field] = generateIncrementingId(table);
+      }
+      if (id_field !== owner_field) new_row[owner_field] = userId;
+
+      DB.tables[table].data.push(new_row);
+      return response(201, new_row);
+    }
+
+    return response(405, []);
+  }
+  return { serverRequest };
+}
+```
+
+2. `src/store/databaseStore.js`
+
+```javascript
+import { create } from "zustand";
+import { combine } from "zustand/middleware";
+
+export const useDatabaseStorage = create(
+  combine(
+    { tables: {}, initialized: false },
+
+    (set, get) => ({
+      setAllObject: (DB) => {
+        console.log("TABLES:", DB.tables);
+        set({ tables: DB.tables, initialized: true });
+      },
+    }),
+  ),
+);
+```
+
+3. `src/data/getData.js`
+
+```javascript
+"use client";
+import { client } from "@/lib/db";
+
+export const responseStatusText = {
+  200: "OK",
+  201: "Created",
+  202: "Accepted",
+  204: "No Content",
+  400: "Bad Request",
+  401: "Unauthorized",
+  403: "Forbidden",
+  404: "Not Found",
+  405: "Method Not Allowed",
+  409: "Conflict",
+  422: "Unprocessable Entity",
+  429: "Too Many Requests",
+  500: "Internal Server Error",
+  501: "Not Implemented",
+  502: "Bad Gateway",
+  503: "Service Unavailable",
+};
+
+export const databaseConfig = {
+  tables: {
+    users: {
+      data: [
+        { id: 1, username: "root", email: "root@ctf.local", role: "admin" },
+        { id: 2, username: "shadow", email: "shadow@ctf.local", role: "user" },
+        { id: 3, username: "cipher", email: "cipher@ctf.local", role: "user" },
+        {
+          id: 4,
+          username: "ghost",
+          email: "ghost@ctf.local",
+          role: "moderator",
+        },
+      ],
+      rules: {
+        ownership_check: true,
+        owner_field: "id",
+        id_field: "id",
+        allowed_to_add_fields: ["username", "email"],
+        allow_view_all_rows: true,
+        immutable_fields: ["id", "role"],
+        fixed_default_fields: { role: "user", plan: "free" },
+        allow_add_new_rows: true,
+        id_generation: "increment",
+        allow_add_new_fields: false,
+      },
+    },
+
+    challenges: {
+      data: [
+        {
+          id: 101,
+          title: "SQL Injection 101",
+          category: "web",
+          difficulty: "easy",
+          points: 100,
+          active: true,
+        },
+        {
+          id: 102,
+          title: "Broken Authentication",
+          category: "web",
+          difficulty: "medium",
+          points: 250,
+          active: true,
+        },
+        {
+          id: 103,
+          title: "Memory Maze",
+          category: "pwn",
+          difficulty: "hard",
+          points: 500,
+          active: true,
+        },
+        {
+          id: 104,
+          title: "Hidden Signals",
+          category: "forensics",
+          difficulty: "medium",
+          points: 300,
+          active: false,
+        },
+      ],
+      rules: {
+        id_field: "id",
+        allowed_to_add_fields: ["title", "category", "difficulty", "points"],
+        immutable_fields: ["id"],
+        allow_add_new_rows: false,
+        id_generation: "increment",
+      },
+    },
+
+    submissions: {
+      data: [
+        {
+          id: 201,
+          user_id: 2,
+          challenge_id: 101,
+          flag: "CTF{first_blood}",
+          correct: true,
+          submitted_at: "2026-12-01T10:30:00Z",
+        },
+        {
+          id: 202,
+          user_id: 3,
+          challenge_id: 102,
+          flag: "CTF{wrong_flag}",
+          correct: false,
+          submitted_at: "2026-12-01T11:15:00Z",
+        },
+        {
+          id: 203,
+          user_id: 2,
+          challenge_id: 103,
+          flag: "CTF{memory_master}",
+          correct: true,
+          submitted_at: "2026-12-02T09:20:00Z",
+        },
+      ],
+      rules: {
+        ownership_check: true,
+        owner_field: "user_id",
+        id_field: "id",
+        allowed_to_add_fields: ["challenge_id", "flag"],
+        immutable_fields: ["id", "user_id", "correct", "submitted_at"],
+        fixed_default_fields: { correct: false },
+        allow_add_new_rows: true,
+        id_generation: "increment",
+      },
+    },
+
+    profiles: {
+      data: [
+        {
+          id: 1,
+          user_id: 2,
+          bio: "Learning web security.",
+          country: "IN",
+          reputation: 120,
+        },
+        {
+          id: 2,
+          user_id: 3,
+          bio: "Interested in reverse engineering.",
+          country: "US",
+          reputation: 85,
+        },
+        {
+          id: 3,
+          user_id: 4,
+          bio: "CTF moderator.",
+          country: "GB",
+          reputation: 450,
+        },
+      ],
+      rules: {
+        ownership_check: true,
+        owner_field: "user_id",
+        id_field: "id",
+        allowed_to_add_fields: ["bio", "country"],
+        immutable_fields: ["id", "user_id", "reputation"],
+        allow_add_new_rows: false,
+        allow_add_new_fields: false,
+      },
+    },
+
+    announcements: {
+      data: [
+        {
+          id: 301,
+          title: "Season 4 is live",
+          message: "New challenges are available.",
+          author_id: 1,
+          pinned: true,
+        },
+        {
+          id: 302,
+          title: "Scheduled maintenance",
+          message: "The platform will be updated this weekend.",
+          author_id: 4,
+          pinned: false,
+        },
+      ],
+      rules: {
+        id_field: "id",
+        owner_field: "author_id",
+        allowed_to_add_fields: ["title", "message"],
+        immutable_fields: ["id", "author_id"],
+        allow_add_new_rows: true,
+        id_generation: "uuid",
+      },
+    },
+  },
+};
+
+export const initialRequests = [
+  {
+    id: "seed-1",
+    method: "GET",
+    url: "http://host.com/api/users/1",
+    path: "/api/users/1",
+    status: 200,
+    statusText: "OK",
+    requestText: "GET /api/users/1 HTTP/1.1\nHost: host.com",
+    responseText: `[
+  {
+    "id": 1,
+    "username": "root",
+    "email": "root@ctf.local",
+    "role": "admin",
+    "plan": "pro"
+  }
+]`,
+  },
+  {
+    id: "seed-2",
+    method: "GET",
+    url: "http://host.com/api/challenges/101",
+    path: "/api/challenges/101",
+    status: 200,
+    statusText: "OK",
+    requestText: "GET /api/challenges/101 HTTP/1.1\nHost: host.com",
+    responseText: `[
+  {
+    "id": 101,
+    "title": "SQL Injection 101",
+    "category": "web",
+    "difficulty": "easy",
+    "points": 100,
+    "active": true
+  }
+]`,
+  },
+];
+
+export function createResponse(method, rawUrl, body = "", userId) {
+  const DBclient = client();
+  const serverRequest = DBclient.serverRequest;
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(rawUrl, "http://host.com");
+  } catch {
+    parsedUrl = new URL("http://host.com/");
+  }
+
+  const path = parsedUrl.pathname;
+  const host = parsedUrl.host || "host.com";
+  let status = 200;
+  let statusText = "OK";
+  let responseBody;
+
+  const response = serverRequest(
+    userId,
+    method,
+    path.includes("/api") ? `/${path.split("/api/")[1]}` : "",
+    body && JSON.parse(body),
+  );
+  console.log(response);
+  status = response.status;
+  statusText = responseStatusText[status] || "Unknown Status";
+  responseBody = response.data;
+
+  const requestLine = `${method} ${path} HTTP/1.1\nHost: ${host}${body ? `\nContent-Type: application/json\n\n${body}` : ""}`;
+  const responseText =
+    responseBody === null ? "" : JSON.stringify(responseBody, null, 2);
+
+  return {
+    id: `request-${Date.now()}-${Math.random().toString(16).slice(2, 7)}`,
+    method,
+    url: rawUrl,
+    path,
+    status,
+    statusText,
+    requestText: requestLine,
+    responseText,
+  };
+}
+
+export function buildRawConfig(config) {
+  return `defineDB(${JSON.stringify(config, null, 2)});`;
+}
+```
+
+4. `src/components`
+
+RequestComposer.jsx:
+
+```javascript
+const methods = ["GET", "POST", "PUT", "DELETE"];
+
+export default function RequestComposer({
+  method,
+  setMethod,
+  url,
+  setUrl,
+  body,
+  setBody,
+  onSend,
+}) {
+  const showBody = ["POST", "PUT"].includes(method);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    onSend();
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="min-w-0">
+      <div className="flex h-[50px] min-w-0 gap-6 max-sm:gap-3">
+        <div className="flex min-w-0 flex-1 overflow-hidden border-2 border-line bg-ink focus-within:border-teal">
+          <label className="sr-only" htmlFor="http-method">
+            HTTP method
+          </label>
+          <select
+            id="http-method"
+            value={method}
+            onChange={(event) => setMethod(event.target.value)}
+            className="w-[96px] shrink-0 appearance-none border-r-2 border-line bg-transparent px-[5px] font-mono text-[17px] font-semibold text-teal outline-none max-sm:w-[76px] max-sm:text-sm"
+          >
+            {methods.map((item) => (
+              <option
+                key={item}
+                value={item}
+                className="bg-panel text-slate-100"
+              >
+                {item}
+              </option>
+            ))}
+          </select>
+          <label className="sr-only" htmlFor="request-url">
+            Request URL
+          </label>
+          <input
+            id="request-url"
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+            placeholder="http://host.com/api/user/1"
+            className="min-w-0 flex-1 bg-transparent px-[7px] font-mono text-[16px] text-slate-100 outline-none placeholder:text-slate-500 max-sm:text-xs"
+          />
+        </div>
+        <button
+          type="submit"
+          className="h-[50px] w-[98px] shrink-0 border-2 border-line bg-panel px-3 text-[16px] font-medium text-slate-100 transition hover:border-teal hover:text-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal max-sm:w-[78px] max-sm:text-sm"
+        >
+          SEND
+        </button>
+      </div>
+      {showBody && (
+        <div className="mt-2 border-2 border-line bg-panel p-2 focus-within:border-teal">
+          <label
+            htmlFor="request-body"
+            className="mb-1 block font-mono text-xs font-semibold uppercase tracking-wider text-muted"
+          >
+            Request body · JSON
+          </label>
+          <textarea
+            id="request-body"
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+            rows={3}
+            placeholder={'{\n  "name": "New user"\n}'}
+            className="w-full resize-y bg-transparent font-mono text-sm leading-6 text-slate-100 outline-none placeholder:text-slate-500"
+          />
+        </div>
+      )}
+    </form>
+  );
+}
+```
+
+RequestHistory.jsx
+
+```javascript
+function statusClass(status) {
+  if (status >= 200 && status < 300) return "text-teal";
+  if (status >= 400) return "text-rose-300";
+  return "text-amber-300";
+}
+
+export default function RequestHistory({ requests, selectedId, onSelect }) {
+  return (
+    <section className="flex h-[226px] min-h-0 flex-col overflow-hidden border border-line bg-panel">
+      <div className="grid h-[34px] shrink-0 grid-cols-[22%_1fr_28%] items-center border-b-2 border-line px-[10px] font-mono text-[16px] text-muted">
+        <span>Method</span>
+        <span>Path</span>
+        <span>Status</span>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {requests.map((request) => (
+          <button
+            key={request.id}
+            type="button"
+            onClick={() => onSelect(request)}
+            className={`grid h-[28px] w-full grid-cols-[22%_1fr_28%] items-center border-b border-line px-[12px] text-left font-mono text-[16px] leading-none transition hover:bg-line/25 ${selectedId === request.id ? "bg-line/15" : "bg-transparent"}`}
+          >
+            <span className="text-muted">{request.method}</span>
+            <span className="truncate pr-2 text-muted">{request.path}</span>
+            <span className={`font-medium ${statusClass(request.status)}`}>
+              {request.status}
+            </span>
+          </button>
+        ))}
+        {Array.from({ length: Math.max(0, 6 - requests.length) }).map(
+          (_, index) => (
+            <div
+              key={`empty-${index}`}
+              className="h-[28px] border-b border-line/90"
+              aria-hidden="true"
+            />
+          ),
+        )}
+      </div>
+    </section>
+  );
+}
+```
+
+TrafficInspector.jsx:
+
+```javascript
+function PanelHeading({ children }) {
+  return (
+    <div className="flex h-[48px] shrink-0 items-center gap-3 border-b-[3px] border-line px-[26px] font-mono text-[18px] font-semibold text-teal">
+      <span className="text-[11px] text-teal" aria-hidden="true">
+        ●
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function statusLabel(request) {
+  if (!request) return "—";
+  return `${request.status} ${request.statusText}`;
+}
+
+export default function TrafficInspector({ request }) {
+  return (
+    <section className="grid min-h-0 grid-cols-1 overflow-hidden border-[3px] border-line bg-panel md:grid-cols-2">
+      <article className="flex min-h-0 flex-col border-b-[3px] border-line md:border-b-0 md:border-r-[3px]">
+        <PanelHeading>Request</PanelHeading>
+        <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words px-[30px] py-[12px] font-mono text-[15px] leading-[1.6] text-slate-100 max-sm:px-4 max-sm:text-xs">
+          {request?.requestText || "Select a request to inspect it."}
+        </pre>
+      </article>
+      <article className="flex min-h-0 flex-col">
+        <PanelHeading>Response</PanelHeading>
+        <div className="min-h-0 flex-1 overflow-auto px-[17px] py-[12px] font-mono text-[15px] leading-[1.6] text-slate-100 max-sm:px-4 max-sm:text-xs">
+          {request ? (
+            <>
+              <div
+                className={
+                  request.status >= 400 ? "text-rose-300" : "text-slate-100"
+                }
+              >
+                {statusLabel(request)}
+              </div>
+              <div className="text-slate-100">
+                Content-Type: application/json
+              </div>
+              {request.responseText && (
+                <pre className="mt-[20px] whitespace-pre-wrap break-words">
+                  {request.responseText}
+                </pre>
+              )}
+              {!request.responseText && (
+                <div className="mt-[20px] text-slate-500">
+                  (empty response body)
+                </div>
+              )}
+            </>
+          ) : (
+            "No response available."
+          )}
+        </div>
+      </article>
+    </section>
+  );
+}
+```
+
+TopBar.jsx
+
+```javascript
+"use client";
+
+import { useState } from "react";
+import { useDatabaseStorage } from "@/store/databaseStore";
+
+export function FlagIcon(props) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="1em"
+      height="1em"
+      viewBox="0 0 1024 1024"
+      aria-hidden="true"
+      focusable="false"
+      {...props}
+    >
+      <path
+        d="M802.227463 198.333755c-0.554946 0.186347-57.300718 19.631977-147.033005 19.631977-45.72979 0-89.304302-9.292783-131.403395-18.276353-42.55677-9.047051-86.594077-18.465772-133.215671-18.465772-92.965716 0-124.477834 20.003648-127.801367 22.281792l-6.768906 4.676085v666.29747h31.512119V573.21196c12.553858-4.924888 43.265298-13.66375 103.059177-13.663749 43.297039 0 83.795799 8.678452 126.660758 17.784888 43.70045 9.356264 88.903963 18.957237 137.958309 18.957236 95.518262 0 155.002928-20.495113 157.495065-21.418657l10.524517-3.693154v-380.168621l-20.987601 7.323852z"
+        fill="#EF4444"
+      />
+      <path
+        d="M770.715344 166.821636c-0.554946 0.186347-57.300718 19.631977-147.033004 19.631977-45.72979 0-89.304302-9.292783-131.403395-18.276353-42.55677-9.047051-86.594077-18.465772-133.215672-18.465772-92.965716 0-124.477834 20.003648-127.801366 22.281793l-6.768906 4.676084V842.96786H256.005119V541.699842c12.553858-4.924888 43.265298-13.66375 103.059178-13.66375 43.297039 0 83.795799 8.678452 126.660758 17.784888 43.70045 9.356264 88.903963 18.957237 137.958308 18.957237 95.518262 0 155.002928-20.495113 157.495065-21.418657l10.524517-3.693155V159.498808l-20.987601 7.322828z"
+        fill="#EF4444"
+      />
+      <path
+        d="M326.749492 257.560388a28.350361 60.243365 55.515 1 0 99.314132-68.218437 28.350361 60.243365 55.515 1 0-99.314132 68.218437Z"
+        fill="#EF4444"
+      />
+      <path
+        d="M265.872647 356.701875a18.899899 33.074568 55.515 1 0 54.525042-37.453009 18.899899 33.074568 55.515 1 0-54.525042 37.453009Z"
+        fill="#EF4444"
+      />
+    </svg>
+  );
+}
+
+export default function TopBar({
+  showFlag = false,
+  title = "CTF Engine",
+  userId,
+  setUserId,
+}) {
+  const users = useDatabaseStorage((s) => s.tables.users?.data ?? []);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const selectedUser = users.find((user) => user.id === userId);
+  const columns = Object.keys(users[0] ?? {});
+
+  const titleParts = title.split(" ");
+
+  return (
+    <>
+      <header className="flex h-16 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-ink bg-panel px-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.025)] sm:px-4">
+        {/* Logo and title */}
+        <div className="flex min-w-0 items-center">
+          {showFlag && (
+            <FlagIcon className="mr-2 h-6 w-6 shrink-0 sm:mr-3 sm:h-[29px] sm:w-[29px]" />
+          )}
+
+          {titleParts.length > 1 ? (
+            <h1 className="truncate font-mono text-lg font-semibold tracking-[0.02em] text-slate-100 sm:text-[25px]">
+              {titleParts[0]}{" "}
+              <span className="text-teal">{titleParts.slice(1).join(" ")}</span>
+            </h1>
+          ) : (
+            <h1 className="truncate font-mono text-lg font-semibold tracking-[0.02em] text-teal sm:text-[25px]">
+              {title}
+            </h1>
+          )}
+        </div>
+
+        {/* User selector */}
+        {setUserId && (
+          <button
+            onClick={() => setModalOpen(true)}
+            className="flex shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-2 transition hover:bg-white/[0.07] sm:gap-3 sm:px-3"
+          >
+            <div className="min-w-0 text-right">
+              <p className="hidden text-[10px] uppercase tracking-wider text-slate-500 sm:block">
+                Logged in as
+              </p>
+              <span className="block max-w-[72px] truncate text-xs font-medium text-slate-200 sm:max-w-none sm:text-sm">
+                {selectedUser?.id ?? "Unknown"}
+              </span>
+            </div>
+
+            <span className="shrink-0 text-slate-400">⌄</span>
+          </button>
+        )}
+      </header>
+
+      {/* User selection modal */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="user-modal-title"
+            className="flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-white/10 bg-panel shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal header */}
+            <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5 sm:py-4">
+              <div className="min-w-0">
+                <h2
+                  id="user-modal-title"
+                  className="text-base font-semibold text-slate-100 sm:text-lg"
+                >
+                  Select User
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Choose an account to simulate authentication.
+                </p>
+              </div>
+
+              <button
+                onClick={() => setModalOpen(false)}
+                className="ml-3 shrink-0 rounded-lg px-3 py-1 text-xl text-slate-400 hover:bg-white/10 hover:text-white"
+                aria-label="Close modal"
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Table */}
+            <div className="min-h-0 overflow-auto p-3 sm:p-5">
+              {users.length === 0 ? (
+                <p className="py-8 text-center text-sm text-slate-500">
+                  No users found in the database.
+                </p>
+              ) : (
+                <div className="w-full overflow-x-auto">
+                  <table className="w-full min-w-max text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-slate-500">
+                        {columns.map((column) => (
+                          <th
+                            key={column}
+                            className="whitespace-nowrap px-3 py-3 font-medium sm:px-4"
+                          >
+                            {column}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {users.map((user) => (
+                        <tr
+                          key={user.id}
+                          onClick={() => {
+                            setUserId(user.id);
+                            setModalOpen(false);
+                          }}
+                          tabIndex={0}
+                          role="button"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setUserId(user.id);
+                              setModalOpen(false);
+                            }
+                          }}
+                          className={`cursor-pointer border-b border-white/5 transition hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-1 focus-visible:outline-teal ${
+                            userId === user.id
+                              ? "bg-teal/10 text-teal"
+                              : "text-slate-300"
+                          }`}
+                        >
+                          {columns.map((column) => (
+                            <td
+                              key={column}
+                              className="max-w-[240px] truncate px-3 py-3 sm:px-4"
+                            >
+                              {typeof user[column] === "object" &&
+                              user[column] !== null
+                                ? JSON.stringify(user[column])
+                                : String(user[column] ?? "null")}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="shrink-0 border-t border-white/10 px-4 py-3 text-xs text-slate-500 sm:px-5">
+              {users.length} users available
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+```
+
+Burpsuite.jsx:
+
+```javascript
+"use client";
+
+import { useState } from "react";
+import TopBar from "@/components/TopBar.jsx";
+import RequestComposer from "@/components/RequestComposer.jsx";
+import RequestHistory from "@/components/RequestHistory.jsx";
+import TrafficInspector from "@/components/TrafficInspector.jsx";
+import { createResponse, initialRequests } from "@/data/getData.js";
+import { useDatabaseStorage } from "@/store/databaseStore";
+
+export default function Burpsuite({
+  loggedInUserId,
+  initialUrl,
+  initialRequests = [],
+}) {
+  const [method, setMethod] = useState("GET");
+  const [url, setUrl] = useState(initialUrl || "http://host.com/api/users/1");
+  const [body, setBody] = useState("{}");
+  const [requests, setRequests] = useState(initialRequests);
+  const [selectedRequest, setSelectedRequest] = useState(initialRequests[0]);
+  const [userId, setUserId] = useState(loggedInUserId);
+  const initialized = useDatabaseStorage((s) => s.initialized);
+
+  function sendRequest() {
+    const result = createResponse(method, url.trim(), body, userId);
+    setRequests((current) => [result, ...current]);
+    setSelectedRequest(result);
+  }
+
+  function selectRequest(request) {
+    setSelectedRequest(request);
+    setMethod(request.method);
+    setUrl(request.url);
+  }
+
+  if (!initialized) {
+    return null;
+  }
+  return (
+    <div className="app-shell flex h-screen min-h-[680px] flex-col overflow-hidden bg-ink text-slate-100">
+      <TopBar showFlag={true} title="CTF Engine" userId={userId} />
+      <main className="workspace-grid min-h-0 flex-1">
+        <section className="workspace-left grid min-h-0 min-w-0">
+          <RequestComposer
+            method={method}
+            setMethod={setMethod}
+            url={url}
+            setUrl={setUrl}
+            body={body}
+            setBody={setBody}
+            onSend={sendRequest}
+          />
+          <RequestHistory
+            requests={requests}
+            selectedId={selectedRequest?.id}
+            onSelect={selectRequest}
+          />
+          <TrafficInspector request={selectedRequest} />
+        </section>
+      </main>
+    </div>
+  );
+}
+```
+
+## Defining a database
+
+To initialize the database, use the defineDB() function in layout.jsx using useEffect hook.
+It accepts an object containing your database tables, their initial data, and configuration rules.
+
+```javascript filename="layout.js"
+"use client";
+import "./globals.css";
+import { defineDB } from "@/lib/db";
+import { useEffect } from "react";
+
+export default function Layout({ children }) {
+  useEffect(() => {
+    defineDB({
+      tables: {
+        users: {
+          data: [
+            { id: 1, name: "John Doe", role: "user" },
+            { id: 2, name: "Sally", role: "admin" },
+          ],
+          rules: {
+            ownership_check: true, // optional, default: false
+            owner_field: "id", // required if ownership_check: true
+            id_field: "id", // required
+            allowed_to_add_fields: ["name"], // required
+            allow_view_all_rows: true, // optional, default: false
+            immutable_fields: ["role", "id"], // optional
+            fixed_default_fields: { role: "user", plan: "free" }, // optional, fixed fields on object creation
+            allow_add_new_rows: true, // if POST is allowed, default: false
+            id_generation: "increment", //optional,  "increment"(default) | "uuid",
+            allow_add_new_fields: false, // optional, default: false
+          },
+        },
+        tasks: {
+          data: [
+            { id: 21, text: "example", owner_id: 1 },
+            { id: 22, text: "example 2", owner_id: 2 },
+          ],
+          rules: {
+            ownership_check: true,
+            owner_field: "owner_id",
+            id_field: "id",
+            allowed_to_add_fields: ["text"],
+          },
+        },
+      },
+    });
+  }, []);
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+To learn more about database rules, see [Database Rules](/docs/configuration/database-rules)
+
+## REST API
+
+To query the database using REST api methods, use the `serverRequest(current_user_id, method, path, body)`
+The `path` works mostly like standard REST APIs.
+
+To get Sally's user record, we'll use such request:
+
+```javascript
+import {client} from @/lib/db.js
+const databaseClient = client()
+databaseClient.serverRequest(2, "GET", "/users/2");
+```
+
+Output:
+
+```json
+{
+  "status": 200,
+  "data": [
+    {
+      "id": 2,
+      "name": "Sally",
+      "role": "admin"
+    }
+  ]
+}
+```
+
+The first argument, 2, represents the current user's id. The request retrieves the record with ID 2 from the users table.

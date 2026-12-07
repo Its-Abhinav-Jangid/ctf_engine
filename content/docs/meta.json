@@ -1,3 +1,11 @@
 {
-  "pages": ["...", "[Playground](/playground)"]
+  "pages": [
+    "index",
+    "Quickstart",
+    "Installation",
+    "configuration",
+    "Virtual-API",
+    "burpsuite",
+    "[Playground](/playground)"
+  ]
 }

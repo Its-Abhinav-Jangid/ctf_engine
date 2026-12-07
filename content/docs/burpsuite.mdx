@@ -1,0 +1,51 @@
+---
+title: Burpsuite
+description: A Burpsuite-like request-response viewer component.
+---
+
+# Burpsuite
+
+To use a Burpsuite like request-response viewer, use the Burpsuite component, it accepts three arguments:
+
+1. loggedInUserId: The requests will be authenticated as this user.
+2. initialUrl: The inital url to be set in the request sender.
+3. initialRequests: The reqeusts you already want in the request history, use this format:
+
+```json
+[
+  {
+    "id": "seed-1",
+    "method": "GET",
+    "url": "http://host.com/api/users/1",
+    "path": "/api/users/1",
+    "status": 200,
+    "statusText": "OK",
+    "requestText": "GET /api/users/1 HTTP/1.1\nHost: host.com",
+    "responseText": `[
+  {
+    "id": 1,
+    "username": "root",
+    "email": "root@ctf.local",
+    "role": "admin",
+    "plan": "pro"
+  }
+]`
+  }
+]
+```
+
+Usage example:
+
+```javascript
+import Burpsuite from "@/components/Burpsuite";
+
+export default function App() {
+  return (
+    <Burpsuite
+      loggedInUserId={1}
+      initialUrl={"http://host.com/api/users/1"}
+      initialRequests={[]}
+    />
+  );
+}
+```
