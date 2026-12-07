@@ -6,13 +6,14 @@ import RequestComposer from "@/components/RequestComposer.jsx";
 import RequestHistory from "@/components/RequestHistory.jsx";
 import TrafficInspector from "@/components/TrafficInspector.jsx";
 import DatabasePanel from "@/components/DatabasePanel.jsx";
+import "../ctf-engine.css";
 import {
+  defineDB,
   buildRawConfig,
   createResponse,
   databaseConfig,
   initialRequests,
-} from "@/data/getData.js";
-import { defineDB } from "@/lib/db";
+} from "@/lib/db";
 import { useDatabaseStorage } from "@/store/databaseStore";
 
 export default function App() {
